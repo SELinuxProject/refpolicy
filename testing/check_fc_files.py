@@ -180,15 +180,19 @@ def analyze_fc_file(fc_path):
             while '\\' in reduced_path:
                 backslash_index = reduced_path.index('\\')
                 esc_sequence = reduced_path[backslash_index:backslash_index + 2]
+                hex_sequence = reduced_path[backslash_index:backslash_index + 4]
                 if esc_sequence == '\\.':
-                    # Replace \. with U+00B7 middle dot
+                    # Replace \. with U+00B7 (·)
                     reduced_path = f"{reduced_path[:backslash_index]}\u00b7{reduced_path[backslash_index + 2:]}"
                 elif esc_sequence == '\\+':
-                    # Replace \+ with U+2020 dagger
+                    # Replace \+ with U+2020 (†)
                     reduced_path = f"{reduced_path[:backslash_index]}\u2020{reduced_path[backslash_index + 2:]}"
                 elif esc_sequence == '\\d':
-                    # Replace \d with U+03B4 delta
+                    # Replace \d with U+03B4 (∞)
                     reduced_path = f"{reduced_path[:backslash_index]}\u03b4{reduced_path[backslash_index + 2:]}"
+                elif re.fullmatch(r'\\x[0-9]{2}', hex_sequence):
+                    # Replace \x[0-9][0-9] sequences with U+03BE (ξ)
+                    reduced_path = f"{reduced_path[:backslash_index]}\u03be{reduced_path[backslash_index + 4:]}"
                 else:
                     print(f"{prefix}unexpected escape sequence {esc_sequence} in {path} (reduced to {reduced_path})")
                     retval = False
@@ -274,7 +278,7 @@ def analyze_fc_file(fc_path):
 
             # Check the remaining symbols in the reduced path.
             # Only show a warning if no other ones were reported, in order to reduce the probability of false-positive.
-            invalid_symbols = set(re.findall(r'[^-0-9A-Za-z_@~:·†∞/]', reduced_path))
+            invalid_symbols = set(re.findall(r'[^-0-9A-Za-z_@~:·†∞ξ/]', reduced_path))
             if retval and invalid_symbols:
                 print(f"{prefix}unexpected symbols {' '.join(sorted(invalid_symbols))} in {path} after being reduced to {reduced_path}. This could be due to an error in the pattern or a missing reduction rule in the checker")  # noqa
                 retval = False
