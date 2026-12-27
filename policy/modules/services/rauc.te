@@ -5,6 +5,16 @@ policy_module(rauc, 1.0.0)
 # Declarations
 #
 
+## <desc>
+##	<p>
+##	Determine whether rauc can read and write
+##	files on DOS filesystems. Needed if slot
+##	image files are stored on a FAT filesystem,
+##	where they cannot be labeled rauc_slot_t.
+##	</p>
+## </desc>
+gen_tunable(rauc_rw_dos_files, false)
+
 type rauc_t;
 type rauc_exec_t;
 init_daemon_domain(rauc_t, rauc_exec_t)
@@ -25,6 +35,12 @@ logging_log_file(rauc_log_t)
 # Runtime mount tree under /run/rauc (RuntimeDirectory=rauc).
 type rauc_runtime_t;
 files_runtime_file(rauc_runtime_t)
+
+# Regular files used as slot targets instead of block devices,
+# e.g. loop-mounted squashfs root filesystem images. There is no
+# default location, the files are labeled by local file contexts.
+type rauc_slot_t;
+files_type(rauc_slot_t)
 
 # Slot status file (slot.raucs) written via atomic temp+rename
 # into the root of the target partition.
@@ -71,6 +87,10 @@ manage_files_pattern(rauc_t, rauc_runtime_t, rauc_runtime_t)
 manage_lnk_files_pattern(rauc_t, rauc_runtime_t, rauc_runtime_t)
 allow rauc_t rauc_runtime_t:dir mounton;
 files_runtime_filetrans(rauc_t, rauc_runtime_t, { dir file lnk_file })
+
+# Slot image files are overwritten in place, never created or replaced.
+allow rauc_t rauc_slot_t:dir search_dir_perms;
+allow rauc_t rauc_slot_t:file rw_file_perms;
 
 allow rauc_t rauc_status_t:file manage_file_perms;
 files_root_filetrans(rauc_t, rauc_status_t, file)
@@ -123,6 +143,10 @@ mount_exec(rauc_t)
 mount_list_runtime(rauc_t)
 
 sysnet_dns_name_resolve(rauc_t)
+
+tunable_policy(`rauc_rw_dos_files',`
+	fs_rw_dos_files(rauc_t)
+')
 
 optional_policy(`
 	dbus_system_bus_client(rauc_t)
