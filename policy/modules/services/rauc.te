@@ -28,6 +28,16 @@ type rauc_t;
 type rauc_exec_t;
 init_daemon_domain(rauc_t, rauc_exec_t)
 
+# Hook and handler scripts run in rauc_hook_t. This module only
+# provides the domain and the transition. The rules for rauc_hook_t
+# and the file contexts of the scripts are site specific and have
+# to be provided by local policy.
+type rauc_hook_t;
+type rauc_hook_exec_t;
+domain_type(rauc_hook_t)
+domain_entry_file(rauc_hook_t, rauc_hook_exec_t)
+role system_r types rauc_hook_t;
+
 type rauc_bundle_t;
 files_type(rauc_bundle_t)
 
@@ -75,6 +85,8 @@ allow rauc_t rauc_bundle_t:file { map read_file_perms };
 allow rauc_t rauc_conf_t:dir list_dir_perms;
 allow rauc_t rauc_conf_t:file read_file_perms;
 
+domtrans_pattern(rauc_t, rauc_hook_exec_t, rauc_hook_t)
+
 append_files_pattern(rauc_t, rauc_log_t, rauc_log_t)
 create_files_pattern(rauc_t, rauc_log_t, rauc_log_t)
 logging_log_filetrans(rauc_t, rauc_log_t, file)
@@ -103,6 +115,12 @@ files_var_lib_filetrans(rauc_t, rauc_var_lib_t, { dir file })
 kernel_dontaudit_setsched(rauc_t)
 kernel_read_kernel_sysctls(rauc_t)
 kernel_read_system_state(rauc_t)
+
+# The kernel opens the interpreter of a hook script before the
+# transition to rauc_hook_t. This allows no execute_no_trans, and
+# the shell is no entry point of rauc_hook_t, so rauc_t still
+# cannot run a shell directly.
+corecmd_shell_spec_domtrans(rauc_t, rauc_hook_t)
 
 corenet_tcp_connect_http_cache_port(rauc_t)
 corenet_tcp_connect_http_port(rauc_t)
